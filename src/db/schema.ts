@@ -165,6 +165,61 @@ export const dayPlanItems = pgTable("day_plan_items", {
   isAllDay: boolean("is_all_day").notNull(),
 }, (t) => [primaryKey({ columns: [t.day, t.taskId] })]);
 
+export const spheres = pgTable("spheres", {
+  id: serial().primaryKey(),
+  name: text().notNull().unique(),
+  /** Номер кольору 1–8, незмінний для сфери. Порожній — сірий. */
+  slot: integer(),
+  counted: boolean().notNull().default(true),
+  position: integer().notNull(),
+});
+
+export const sphereRules = pgTable("sphere_rules", {
+  id: serial().primaryKey(),
+  sphereId: integer("sphere_id").notNull().references(() => spheres.id, { onDelete: "cascade" }),
+  kind: text({ enum: ["title", "tag", "column", "list"] }).notNull(),
+  value: text().notNull(),
+  position: integer().notNull(),
+});
+
+/** Ручне призначення сфери окремій задачі. */
+export const sphereAssignments = pgTable("sphere_assignments", {
+  taskId: text("task_id").primaryKey(),
+  sphereId: integer("sphere_id").notNull().references(() => spheres.id, { onDelete: "cascade" }),
+});
+
+/** Мої правки факту. Не залежать від того, що станеться із задачею в TickTick. */
+export const blockActuals = pgTable("block_actuals", {
+  id: serial().primaryKey(),
+  taskId: text("task_id"),
+  day: date().notNull(),
+  minutes: integer().notNull(),
+  /** Скільки було в плані на момент підтвердження: з цим порівнюється факт. */
+  plannedMinutes: integer("planned_minutes"),
+  state: text({ enum: ["as_planned", "adjusted", "skipped", "unplanned"] }).notNull(),
+  title: text(),
+  sphereId: integer("sphere_id").references(() => spheres.id, { onDelete: "set null" }),
+  comment: text(),
+  updatedAt: instant("updated_at").notNull(),
+}, (t) => [uniqueIndex("block_actuals_task_day").on(t.taskId, t.day), index("block_actuals_day").on(t.day)]);
+
+export const goals = pgTable("goals", {
+  id: serial().primaryKey(),
+  name: text().notNull(),
+  period: text({ enum: ["week", "month"] }).notNull(),
+  archivedOn: date("archived_on"),
+});
+
+/** Зміна цілі додає версію з початку поточного періоду, тому минулі періоди лишаються як були. */
+export const goalVersions = pgTable("goal_versions", {
+  goalId: integer("goal_id").notNull().references(() => goals.id, { onDelete: "cascade" }),
+  effectiveFrom: date("effective_from").notNull(),
+  type: text({ enum: ["min_hours", "max_hours", "completed_count", "completion_rate"] }).notNull(),
+  target: doublePrecision().notNull(),
+  scope: text({ enum: ["all", "sphere", "list", "tag"] }).notNull(),
+  scopeValue: text("scope_value"),
+}, (t) => [primaryKey({ columns: [t.goalId, t.effectiveFrom] })]);
+
 export const settings = pgTable("settings", {
   key: text().primaryKey(),
   value: jsonb().notNull(),
