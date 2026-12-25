@@ -3,11 +3,12 @@ import { createDb, createPool, runMigrations, WORKER_LOCK, type Db } from "../db
 import { dayPlanSnapshots, settings, syncRuns, type SyncRun } from "../db/schema.ts";
 import { executeSync } from "../sync/run.ts";
 import { createClient } from "../ticktick/client.ts";
+import { readSettings } from "../settings.ts";
+import { ensureDefaultSpheres } from "../spheres/store.ts";
 import { kyivDay } from "../time/kyiv.ts";
 import { dueSync } from "./schedule.ts";
 
 const TICK_MS = 3_000;
-const DEFAULT_SNAPSHOT_TIME = "04:00";
 
 const token = process.env.TICKTICK_API_TOKEN?.trim() ?? "";
 const client = token ? createClient({ token }) : null;
@@ -21,6 +22,7 @@ lock.on("error", () => process.exit(1)); // блокування втрачен�
 await lock.query("select pg_advisory_lock($1)", [WORKER_LOCK]);
 await db.update(syncRuns).set({ status: "failed", finishedAt: new Date(), error: "Перервано зупинкою застосунку" })
   .where(eq(syncRuns.status, "running"));
+await ensureDefaultSpheres(db);
 console.log(client ? "Worker запущено" : "Worker запущено без токена: додай TICKTICK_API_TOKEN у .env");
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => process.exit(0));
@@ -44,7 +46,7 @@ async function tick(): Promise<void> {
     await db.update(syncRuns).set({ status: "failed", finishedAt: now, error: "Немає токена TickTick" }).where(eq(syncRuns.status, "queued"));
     return;
   }
-  const snapshotTime = await readSnapshotTime(db);
+  const { snapshotTime } = await readSettings(db);
   const run = (await claimQueued(db, now)) ?? (await claimScheduled(db, now, snapshotTime));
   if (!run) return;
   console.log(`Синхронізація #${run.id} (${run.kind}, ${run.trigger})`);
@@ -73,9 +75,4 @@ async function claimScheduled(db: Db, now: Date, snapshotTime: string): Promise<
   if (!kind) return undefined;
   const [run] = await db.insert(syncRuns).values({ kind, trigger: "schedule", status: "running", requestedAt: now, startedAt: now }).returning();
   return run;
-}
-
-async function readSnapshotTime(db: Db): Promise<string> {
-  const [row] = await db.select().from(settings).where(eq(settings.key, "snapshotTime"));
-  return typeof row?.value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(row.value) ? row.value : DEFAULT_SNAPSHOT_TIME;
 }

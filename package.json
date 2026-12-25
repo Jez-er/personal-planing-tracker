@@ -12,10 +12,12 @@
     "build": "next build",
     "web": "node scripts/migrate.ts && next start",
     "worker": "node src/worker/index.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/luxon": "^3.7.6",
     "@types/node": "^22.20.8",
@@ -34,6 +36,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
     "zod": "^4.6.7"
   }
 }
