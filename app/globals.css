@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-bad: var(--bad);
+  --color-warn: var(--warn);
+}
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f5f6f4, #141715);
+  --card: light-dark(#ffffff, #1d211e);
+  --line: light-dark(#dde1dc, #343a35);
+  --ink: light-dark(#1a1f1b, #e9ede9);
+  --muted: light-dark(#5b645d, #a0aaa2);
+  --accent: light-dark(#1f6b4a, #74c69d);
+  --on-accent: light-dark(#ffffff, #10231a);
+  --bad: light-dark(#a92a1f, #ff9a8d);
+  --warn: light-dark(#855600, #eebb5c);
+}

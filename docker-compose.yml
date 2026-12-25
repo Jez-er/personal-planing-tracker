@@ -1,0 +1,48 @@
+name: planner
+
+x-app: &app
+  build: .
+  image: planner-app
+  restart: unless-stopped
+  init: true
+  depends_on:
+    db:
+      condition: service_healthy
+
+x-database-url: &database-url postgres://planner:${DB_PASSWORD:-planner}@db:5432/planner
+
+services:
+  web:
+    <<: *app
+    command: npm run web
+    environment:
+      DATABASE_URL: *database-url
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+  worker:
+    <<: *app
+    command: node src/worker/index.ts
+    environment:
+      DATABASE_URL: *database-url
+      # Токен отримує лише worker: у web і в браузер він не потрапляє.
+      TICKTICK_API_TOKEN: ${TICKTICK_API_TOKEN:-}
+
+  # Порт бази не публікується: вона доступна лише контейнерам застосунку.
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: planner
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-planner}
+      POSTGRES_DB: planner
+    volumes:
+      - planner-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planner -d planner"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  planner-db:
