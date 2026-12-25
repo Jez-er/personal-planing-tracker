@@ -1,31 +1,45 @@
 # personal-planing-tracker
 
-Локальна аналітика планування на даних TickTick. TickTick лише читається.
+Локальна аналітика планування на даних TickTick. Застосунок лише читає TickTick, а історію накопичує у власній базі.
 
-## Етап 0: розвідка API
+## Запуск
 
-1. Створи `.env` з шаблону та встав у нього токен (TickTick Web → Settings → Account → API Token):
+Потрібен Docker.
+
+1. Створи `.env` і встав у нього токен (TickTick Web → Settings → Account → API Token):
 
    ```bash
    cp .env.example .env
    ```
 
-2. Запусти розвідку. Потрібен Node 22.18+, залежності ставити не треба:
+2. Запусти застосунок:
 
    ```bash
-   node scripts/probe.ts
+   docker compose up -d --build
    ```
 
-   Або без Node, через Docker:
+3. Відкрий http://localhost:3000. Перше завантаження історії триває кілька хвилин, сторінка оновлюється сама.
 
-   ```bash
-   docker run --rm -v "$PWD":/app -w /app node:22 node scripts/probe.ts
-   ```
+Зупинити, зберігши дані: `docker compose down`. Команда `docker compose down -v` **видаляє базу** разом з історією, яку неможливо відновити з TickTick.
 
-Результат: `docs/api-findings.md` (лише агрегати) і `data/probe/raw.json` (сирі дані, не потрапляють у git).
+## Як це працює
 
-## Перевірка коду
+- `web` — інтерфейс на Next.js, доступний лише з цього комп'ютера (`127.0.0.1`). Токена він не має.
+- `worker` — синхронізація кожні 30 хвилин, повна звірка раз на тиждень, знімок плану дня о 04:00.
+- `db` — PostgreSQL у томі `planner-db`, порт назовні не відкритий.
+
+Клієнт TickTick (`src/ticktick/client.ts`) має білий список запитів на читання й блокує все інше ще до звернення в мережу.
+
+Знімок дня береться одразу після першої успішної синхронізації після 04:00. Якщо це сталося пізніше ніж о 04:30, він позначається як запізнілий.
+
+## Розробка
 
 ```bash
-npm ci && npm run typecheck && npm test
+npm ci
+npm run typecheck
+npm test
 ```
+
+Після зміни `src/db/schema.ts` створи міграцію командою `npm run db:generate`. Міграції застосовуються під час старту.
+
+Висновки про API: [docs/api-findings.md](docs/api-findings.md).
